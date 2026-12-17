@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+langchain
+langchain-core
+langchain-groq
+langchain-text-splitters
+langchain-huggingface
+sentence-transformers
+langgraph
+langsmith
+python-dotenv
+pydantic
