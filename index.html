@@ -999,9 +999,9 @@
 
         function resetConversation() {
             if (activeRequest) {
-                activeRequest = null;
                 const requestToAbort = activeRequest;
-                requestToAbort?.abort();
+                activeRequest = null;
+                requestToAbort.abort();
             }
             isSending = false;
             button.disabled = false;
@@ -1087,6 +1087,7 @@
                 addMessage(data.response || "I could not generate a response.", "bot", data.category);
             } catch (error) {
                 loadingRow.remove();
+                if (activeRequest !== controller) return;
                 const timedOut = error.name === "AbortError";
                 addMessage(
                     timedOut
