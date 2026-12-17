@@ -954,6 +954,8 @@
         const button = document.getElementById("sendButton");
         const chatWrap = document.querySelector(".chat-wrap");
         const form = document.getElementById("chatForm");
+        let isSending = false;
+        let activeRequest = null;
 
         function openChat() {
             landing.classList.add("hidden");
@@ -996,6 +998,13 @@
         }
 
         function resetConversation() {
+            if (activeRequest) {
+                activeRequest = null;
+                const requestToAbort = activeRequest;
+                requestToAbort?.abort();
+            }
+            isSending = false;
+            button.disabled = false;
             chat.innerHTML = `
                 <div class="message-row bot-row">
                     <div class="message-avatar">N</div>
@@ -1040,8 +1049,9 @@
             event.preventDefault();
 
             const question = input.value.trim();
-            if (!question) return;
+            if (!question || isSending) return;
 
+            isSending = true;
             addMessage(question, "user");
             input.value = "";
             input.style.height = "40px";
@@ -1055,22 +1065,39 @@
             chat.appendChild(loadingRow);
             scrollToLatest();
 
+            const controller = new AbortController();
+            activeRequest = controller;
+            const timeout = setTimeout(() => controller.abort(), 60000);
+
             try {
                 const response = await fetch("/chat", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ question })
+                    body: JSON.stringify({ question }),
+                    signal: controller.signal
                 });
 
-                if (!response.ok) throw new Error("Request failed");
+                if (!response.ok) {
+                    const detail = await response.text();
+                    throw new Error(detail || "Request failed");
+                }
 
                 const data = await response.json();
                 loadingRow.remove();
                 addMessage(data.response || "I could not generate a response.", "bot", data.category);
             } catch (error) {
                 loadingRow.remove();
-                addMessage("I’m having trouble connecting right now. Please try again in a moment.", "bot");
+                const timedOut = error.name === "AbortError";
+                addMessage(
+                    timedOut
+                        ? "The request took too long. Please try again."
+                        : "I’m having trouble connecting right now. Please try again in a moment.",
+                    "bot"
+                );
             } finally {
+                clearTimeout(timeout);
+                activeRequest = null;
+                isSending = false;
                 button.disabled = false;
                 input.focus();
             }
